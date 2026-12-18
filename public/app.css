@@ -73,3 +73,19 @@ label.check { display: flex; gap: 8px; align-items: center; }
 pre { white-space: pre-wrap; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 a { color: inherit; }
 @media (max-width: 640px) { .broker { grid-template-columns: 1fr; } }
+.agent-run { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; }
+.grid2 label { display: block; font-size: 13px; color: var(--muted); }
+.grid2 input, .grid2 textarea { width: 100%; margin-top: 3px; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+.grid2 textarea { min-height: 64px; resize: vertical; }
+.ask { border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px; margin: 10px 0; }
+.ask h3 { margin: 0 0 4px; font-size: 15px; }
+.sends { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 13px; }
+.sends th, .sends td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
+.sends code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+table.tracker { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.tracker th, table.tracker td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+.st { white-space: nowrap; font-weight: 600; }
+.st.good { color: var(--ok); }
+.st.bad { color: var(--warn); }
+.log { font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; margin: 4px 0; }

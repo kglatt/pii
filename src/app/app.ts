@@ -1,3 +1,5 @@
+import { agentPanel } from './agent';
+import { button, el } from './dom';
 import { scrubFile, SUPPORTED_ACCEPT, UnsupportedFileError } from '../core/files';
 import { daysUntil, progress, setStatus, STATUS_LABELS, statusOf, type OptOutStatus } from '../core/optouts';
 import { createRedactor, describeCounts, restore } from '../core/redact';
@@ -13,27 +15,6 @@ import {
 } from '../core/storage';
 import { CATEGORIES, CATEGORY_LABELS, type PasteMode, type Settings } from '../core/types';
 import { BROKER_SOURCE, BROKERS, REQUEST_TEMPLATE } from '../data/brokers';
-
-/* ---------- tiny DOM helper (text only, never innerHTML) ---------- */
-
-type Kid = Node | string;
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string> = {},
-  ...kids: Kid[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
-  node.append(...kids);
-  return node;
-}
-
-const button = (label: string, onClick: () => void, cls = 'btn') => {
-  const b = el('button', { type: 'button', class: cls }, label);
-  b.addEventListener('click', onClick);
-  return b;
-};
 
 const detectOptions = (s: Settings) => ({ categories: s.categories, customTerms: s.customTerms });
 
@@ -216,7 +197,7 @@ function optOutsPanel(): HTMLElement {
         'div',
         { class: 'card' },
         el('h2', {}, 'Remove yourself from people-search and data-broker sites'),
-        el('p', { class: 'muted' }, 'This is a checklist: it opens each site\u2019s own opt-out page and keeps track of where you are. It does not fill in or submit anything for you. Listings often come back, so each finished site gets a re-check date and the toolbar icon shows how many are due.'),
+        el('p', { class: 'muted' }, 'A checklist for the brokers the Remove my data agent does not cover yet: it opens each site\u2019s own opt-out page and keeps track of where you are. It does not fill in or submit anything. Listings often come back, so each finished site gets a re-check date and the toolbar icon shows how many are due.'),
         el('div', { class: 'bar' }, el('span', { style: `width:${p.total ? Math.round((p.done / p.total) * 100) : 0}%` })),
         el('p', { class: 'muted' }, `${p.done} of ${p.total} started`),
         ...rows,
@@ -321,9 +302,10 @@ async function main() {
   };
 
   const tabs: [string, string, () => HTMLElement][] = [
+    ['agent', 'Remove my data', () => agentPanel()],
     ['text', 'Text', () => textPanel(getSettings)],
     ['files', 'Files', () => filesPanel(getSettings)],
-    ['optouts', 'Opt-outs', () => optOutsPanel()],
+    ['optouts', 'Manual list', () => optOutsPanel()],
     ['settings', 'Settings', () => settingsPanel(getSettings, update)]
   ];
 

@@ -12,8 +12,9 @@
     "dev": "node scripts/build.mjs --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm build",
-    "zip": "node scripts/zip.mjs"
+    "check": "pnpm typecheck && pnpm test && pnpm build && node scripts/verify-dist.mjs",
+    "zip": "node scripts/zip.mjs",
+    "build:practice": "PII_E2E=1 node scripts/build.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4"
@@ -22,6 +23,7 @@
     "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },

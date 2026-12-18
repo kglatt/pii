@@ -1,10 +1,14 @@
+import type { AgentMessage } from '../agent/protocol';
+import { loadRows } from '../agent/store';
+import { attentionCount } from '../agent/tracker';
 import { dueIds } from '../core/optouts';
 import { loadOptOuts } from '../core/storage';
+import { handleAgentMessage } from './agent';
 
 /**
- * The service worker does three small jobs: open the tool page, run the
- * right-click action, and show a badge when an opt-out is due for a re-check.
- * It makes no network requests.
+ * The service worker opens the tool page, runs the right-click action, shows a badge
+ * when something is waiting for you, and runs the removal agent (see agent.ts).
+ * It makes no network requests of its own; the agent only drives one fenced tab.
  */
 
 const MENU_ID = 'pii-scrub-redact-selection';
@@ -16,7 +20,7 @@ void chrome.storage.session
   .catch(() => undefined);
 
 async function updateBadge(): Promise<void> {
-  const due = dueIds(await loadOptOuts()).length;
+  const due = dueIds(await loadOptOuts()).length + attentionCount(await loadRows(), Date.now());
   await chrome.action.setBadgeText({ text: due ? String(due) : '' });
   if (due) await chrome.action.setBadgeBackgroundColor({ color: '#c1121f' });
 }
@@ -41,7 +45,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.optouts) void updateBadge();
+  if (area === 'local' && (changes.optouts || changes['agent:rows'])) void updateBadge();
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -61,4 +65,14 @@ chrome.action.onClicked.addListener(async () => {
   } else {
     await chrome.tabs.create({ url });
   }
+});
+
+// Only the extension's own pages may command the agent, never a web page or a content script.
+chrome.runtime.onMessage.addListener((message: AgentMessage, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL(''))) return false;
+  if (!message || typeof message.type !== 'string' || !message.type.startsWith('agent/')) return false;
+  handleAgentMessage(message).then(sendResponse, (e: unknown) =>
+    sendResponse({ ok: false, error: e instanceof Error ? e.message : String(e) })
+  );
+  return true;
 });

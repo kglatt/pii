@@ -46,6 +46,8 @@ describe('source guard', () => {
   it('declares no host permissions and no remote code in the manifest', () => {
     const manifest = JSON.parse(readFileSync('public/manifest.json', 'utf8'));
     expect(manifest.host_permissions).toBeUndefined();
+    // Broker sites are asked for one by one, at run time, over https only.
+    expect(manifest.optional_host_permissions).toEqual(['https://*/*']);
     expect(manifest.permissions).not.toContain('<all_urls>');
     expect(manifest.content_security_policy.extension_pages).toContain("connect-src 'none'");
   });
