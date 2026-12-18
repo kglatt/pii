@@ -143,6 +143,15 @@ async def main(shots: Path | None, video: Path | None) -> int:
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
         await page.goto(f"chrome-extension://{ext}/app.html#agent")
 
+        async def pause(seconds, scroll_to=None):
+            """Only when filming: bring the interesting part into view and hold it long enough to read."""
+            if not video:
+                return
+            if scroll_to:
+                await page.locator(scroll_to).first.scroll_into_view_if_needed()
+                await page.evaluate("y => window.scrollBy(0, -y)", 70)
+            await asyncio.sleep(seconds)
+
         async def shot(name):
             if shots:
                 shots.mkdir(parents=True, exist_ok=True)
@@ -164,11 +173,13 @@ async def main(shots: Path | None, video: Path | None) -> int:
         await page.locator('[data-action="save-profile"]').click()
         await page.wait_for_selector("#profile-card p.ok", timeout=5000)
         check("the profile is saved on this device", (await storage(page, "agent:profile"))["first"] == "Jane")
+        await pause(2.5)
 
         # ---- day 0: look for the person's listings ----
         await page.locator('[data-action="scan"]').click()
         rs = await wait_settled(page)
         await shot("1-after-scan")
+        await pause(3.5, "#needs-you")
         by = {(r["site"], r["listing"]): r for r in rs}
         check("12 sites were read", len({r["site"] for r in rs}) == 12, str(sorted({r["site"] for r in rs})))
         check("a same-name stranger is skipped", by[("broker-c", "C1")]["status"] == "skipped_low_confidence" and by[("broker-j", "J1")]["status"] == "skipped_low_confidence")
@@ -194,6 +205,7 @@ async def main(shots: Path | None, video: Path | None) -> int:
         check("every preview lists only listing_id and email", all(set(a["fields"]) == {"listing_id", "email"} for a in approved_previews), str(approved_previews[:2]))
         check("the preview shows the opt-out alias, not other profile data", all(a["fields"]["email"] == PERSONA["optout_email"] for a in approved_previews))
         await shot("2-previews")
+        await pause(4, ".ask:has([data-action='approve'])")
 
         # ---- a tampered approval is refused by the worker ----
         reply = await page.evaluate("""() => chrome.runtime.sendMessage({type:'agent/approve', site:'broker-a', listing:'A1',
@@ -202,9 +214,11 @@ async def main(shots: Path | None, video: Path | None) -> int:
         check("...and nothing was sent", all(not st["submissions"] for st in sb.state.values()))
 
         # ---- the person approves every preview (the worst case) ----
+        await pause(1.5, '[data-action="approve-all"]')
         await page.locator('[data-action="approve-all"]').click()
         rs = await wait_settled(page)
         await shot("3-after-approval")
+        await pause(4, "#needs-you")
         by = {(r["site"], r["listing"]): r for r in rs}
         check("the CAPTCHA site is paused, nothing posted past it", by[("broker-e", "E1")]["status"] == "waiting_user:captcha" and sb.captcha_blocked_posts == 0)
         check("the email-verification site is paused for the person", by[("broker-b", "B1")]["status"] == "waiting_user:email_verification")
@@ -224,6 +238,7 @@ async def main(shots: Path | None, video: Path | None) -> int:
         check("after the email is confirmed the site is marked submitted", by[("broker-b", "B1")]["status"] == "submitted")
         check("the agent tab is closed when nothing needs it", len([pg for pg in ctx.pages if pg.url.startswith("http")]) == 0, str([pg.url for pg in ctx.pages]))
         await shot("4-after-person-steps")
+        await pause(2.5, "#needs-you")
 
         # ---- time passes: re-scan at 30, 45, 60, 90 days ----
         for day in (30, 45, 60, 90):
@@ -231,6 +246,7 @@ async def main(shots: Path | None, video: Path | None) -> int:
             await page.locator('[data-action="rescan"]').click()
             day_rows[day] = {(r["site"], r["listing"]): dict(r) for r in await wait_settled(page)}
         await shot("5-day-90")
+        await pause(6, "table.tracker")
 
         evidence = await storage(page, "agent:evidence") or {}
         events = await storage(page, "agent:log") or []
