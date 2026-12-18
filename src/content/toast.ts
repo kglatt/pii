@@ -47,7 +47,7 @@ export function dismissToast(): void {
 export function showToast(opts: ToastOptions): void {
   dismissToast();
   const host = document.createElement('div');
-  host.setAttribute('data-pii-scrub', 'toast');
+  host.setAttribute('data-onepii', 'toast');
   const root = host.attachShadow({ mode: 'closed' });
 
   const style = document.createElement('style');

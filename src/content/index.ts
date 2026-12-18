@@ -60,7 +60,7 @@ function redactActiveField(): void {
     remember(redactor.map);
     showToast({ message: `Hid ${describeCounts(redactor.counts)}` });
   } else {
-    showToast({ message: 'Could not change this box', detail: 'Use the PII Scrub page to clean the text instead.' });
+    showToast({ message: 'Could not change this box', detail: 'Use the OnePII page to clean the text instead.' });
   }
 }
 

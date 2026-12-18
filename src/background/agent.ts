@@ -212,7 +212,7 @@ async function callPage<T>(tabId: number, cmd: 'read' | 'submit', arg?: unknown)
   const [res] = await chrome.scripting.executeScript({
     target: { tabId },
     func: (c: string, a: unknown) => {
-      const api = (globalThis as unknown as { __piiScrubAgent: Record<string, (x: unknown) => unknown> }).__piiScrubAgent;
+      const api = (globalThis as unknown as { __onepiiAgent: Record<string, (x: unknown) => unknown> }).__onepiiAgent;
       return (api[c] as (x: unknown) => unknown)(a);
     },
     args: [cmd, arg ?? null]

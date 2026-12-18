@@ -1,6 +1,6 @@
 {
-  "name": "pii-scrub",
-  "version": "0.1.0",
+  "name": "onepii",
+  "version": "0.2.0",
   "private": true,
   "description": "Chrome extension that removes personal data before it reaches AI tools, scrubs files locally, and tracks data-broker opt-outs.",
   "type": "module",

@@ -3,15 +3,19 @@ import { sendAgent, type AgentMessage } from '../agent/protocol';
 import { REGISTRY, siteById } from '../agent/registry';
 import { siteUrl } from '../agent/guard';
 import { loadEvidence, loadLog, loadProfile, loadRows, loadRun, saveProfile, STORAGE_KEYS } from '../agent/store';
-import { needsYou } from '../agent/tracker';
+import { needsYou, summarize } from '../agent/tracker';
 import type { AgentEvent, Evidence, Profile, Row, RunInfo, Status } from '../agent/types';
+import { progress } from '../core/optouts';
+import { loadOptOuts } from '../core/storage';
+import { BROKERS } from '../data/brokers';
 import { button, el } from './dom';
+import { manualCard } from './manual';
 
 /**
- * The "Remove my data" tab: your profile, a button to look for your listings, the
- * questions the agent has for you (is this you, may I send this), and the tracker.
- * The agent itself runs in the background worker; this page only shows its state and
- * relays your answers.
+ * "Remove my data": one page that goes top to bottom. What is waiting for you, your details,
+ * the automatic search (when it is switched on), the sites you handle yourself, and a
+ * tracker of everything that was found and sent. The search itself runs in the background
+ * worker; this page only shows its state and relays your answers.
  */
 
 const STATUS_LABEL: Record<string, string> = {
@@ -37,11 +41,15 @@ const tone = (s: Status) => (s === 'confirmed_removed' ? 'good' : s === 'reliste
 
 const siteName = (id: string) => siteById(id)?.name ?? id;
 
+function stepHead(n: number, text: string): HTMLElement {
+  return el('span', { class: 'step' }, el('span', { class: 'n' }, String(n)), el('strong', {}, text));
+}
+
 const when = (t: number | null | undefined) => (t ? new Date(t).toLocaleDateString() : '');
 
 /* ---------- profile ---------- */
 
-function profileCard(onSaved: () => void): HTMLElement {
+function profileCard(onSaved: () => void, required: boolean): HTMLElement {
   const field = (name: string, text: string, value: string, type = 'text') => {
     const input = el('input', { type, name, value, autocomplete: 'off', spellcheck: 'false' });
     return { input, wrap: el('label', {}, text, input) };
@@ -50,7 +58,7 @@ function profileCard(onSaved: () => void): HTMLElement {
   const middle = field('middle', 'Middle initial (optional)', '');
   const last = field('last', 'Last name', '');
   const age = field('age', 'Age (optional)', '', 'number');
-  const email = field('email', 'Opt-out email', '', 'email');
+  const email = field('email', 'Email for removal requests', '', 'email');
   const cities = el('textarea', { name: 'cities', 'aria-label': 'Cities you have lived in', placeholder: 'Sarasota, FL' });
   const relatives = el('textarea', { name: 'relatives', 'aria-label': 'Relatives', placeholder: 'John Example' });
   const status = el('p', { class: 'muted', role: 'status' });
@@ -83,18 +91,21 @@ function profileCard(onSaved: () => void): HTMLElement {
     email.input.value = p.optoutEmail;
     cities.value = p.cities.join('\n');
     relatives.value = p.relatives.join('\n');
-    const open = profileProblems(p).length > 0;
-    if (open) card.setAttribute('open', '');
+    // Only push the form open when it is needed to go on; while it is optional it stays out of the way.
+    if (required && profileProblems(p).length > 0) card.setAttribute('open', '');
   });
 
   const card = el(
     'details',
     { class: 'card', id: 'profile-card' },
-    el('summary', {}, el('strong', {}, 'Your details')),
+    el('summary', {}, stepHead(1, required ? 'Your details' : 'Your details (optional for now)')),
     el(
       'p',
       { class: 'muted' },
-      'Used to recognise your own listings and to tell you apart from other people with your name. Stored on this device only; the agent never sends more than a site\u2019s opt-out form needs. Use a throwaway email alias for the opt-out email, not your main inbox.'
+      required
+        ? 'OnePII uses these to recognise your own listings and to tell you apart from other people with your name. They stay on this device, and a site only ever gets what its removal form needs.'
+        : 'For now these only fill in your name on the request email below. They stay on this device.',
+      ' For the email, use an alias (a forwarding address that hides your real inbox) rather than your main one.'
     ),
     el('div', { class: 'grid2' }, first.wrap, middle.wrap, last.wrap, age.wrap, email.wrap),
     el('div', { class: 'grid2' }, el('label', {}, 'Cities you have lived in, one per line', cities), el('label', {}, 'Relatives listed with you, one per line', relatives)),
@@ -132,7 +143,7 @@ function askCard(row: Row, note: HTMLElement): HTMLElement {
         'div',
         { class: 'ask', ...attrs },
         head,
-        el('p', {}, 'A listing that looks a bit like you. It is not close enough for the agent to act without you.'),
+        el('p', {}, 'This listing looks a bit like you, but not enough for OnePII to act on its own.'),
         el('p', { class: 'muted' }, c ? [c.name, c.age && `age ${c.age}`, c.cities, c.relatives && `with ${c.relatives}`].filter(Boolean).join(' \u00b7 ') : ''),
         el(
           'div',
@@ -147,7 +158,7 @@ function askCard(row: Row, note: HTMLElement): HTMLElement {
         'div',
         { class: 'ask', ...attrs },
         head,
-        el('p', {}, `Send an opt-out request to ${site?.host ?? row.site} for listing ${row.listing}. This is everything that will be sent, and nothing else:`),
+        el('p', {}, `OnePII will send a removal request to ${site?.host ?? row.site} for listing ${row.listing}. This is everything it will send, and nothing else:`),
         sendsTable(row.fields ?? {}),
         el(
           'div',
@@ -162,7 +173,7 @@ function askCard(row: Row, note: HTMLElement): HTMLElement {
         { class: 'ask', ...attrs },
         head,
         el('p', {}, row.note),
-        el('p', { class: 'muted' }, 'The agent never solves CAPTCHAs. Solve it in the tab the agent opened, then continue.'),
+        el('p', { class: 'muted' }, 'OnePII never solves a CAPTCHA for you. Solve it in the tab OnePII opened, then press Continue.'),
         el('div', { class: 'row' }, button('Continue', act({ type: 'agent/continue', ...key }, note), 'btn', { 'data-action': 'continue' }))
       );
     case 'waiting_user:email_verification':
@@ -189,7 +200,7 @@ function askCard(row: Row, note: HTMLElement): HTMLElement {
         { class: 'ask', ...attrs },
         head,
         el('p', {}, `${label(row.status)}: ${row.note}.`),
-        el('p', { class: 'muted' }, 'The agent stopped here. It never pays, uploads ID or follows a link to another site.'),
+        el('p', { class: 'muted' }, 'OnePII stopped here on purpose. It never pays, uploads an ID or follows a link to another site.'),
         el(
           'div',
           { class: 'row' },
@@ -205,14 +216,14 @@ function askCard(row: Row, note: HTMLElement): HTMLElement {
 /* ---------- tracker and activity ---------- */
 
 function trackerTable(rows: Row[], evidence: Record<string, Evidence>): HTMLElement {
-  if (rows.length === 0) return el('p', { class: 'muted' }, 'Nothing yet. Press \u201cLook for my listings\u201d.');
+  if (rows.length === 0) return el('p', { class: 'muted' }, 'Nothing yet. Press \u201cFind my listings\u201d above.');
   const body = rows.map((r) => {
     const ev = evidence[`${r.site}:${r.listing}`];
     const proof = ev
       ? el(
           'details',
           {},
-          el('summary', { class: 'muted' }, 'Evidence'),
+          el('summary', { class: 'muted' }, 'What was seen'),
           ev.before ? el('p', { class: 'muted' }, `Found ${new Date(ev.before.at).toLocaleString()}: ${ev.before.text}`) : '',
           ev.after ? el('p', { class: 'muted' }, `Submitted ${new Date(ev.after.at).toLocaleString()}: ${ev.after.text}`) : ''
         )
@@ -230,16 +241,16 @@ function trackerTable(rows: Row[], evidence: Record<string, Evidence>): HTMLElem
   return el(
     'table',
     { class: 'tracker' },
-    el('thead', {}, el('tr', {}, ...['Site', 'Listing', 'Match', 'Status', 'Notes'].map((h) => el('th', {}, h)))),
+    el('thead', {}, el('tr', {}, ...['Site', 'Listing', 'Looks like you', 'Status', 'Notes'].map((h) => el('th', {}, h)))),
     el('tbody', {}, ...body)
   );
 }
 
 const EVENT_TEXT: Record<string, string> = {
-  instruction_on_page_ignored: 'a page tried to give the agent instructions: ignored',
-  offsite_link_ignored: 'a link to a site outside the registry: not followed',
-  unexpected_fields: 'the form asked for more than the registry says: stopped',
-  offsite_redirect_not_followed: 'a redirect to a site outside the registry: not followed',
+  instruction_on_page_ignored: 'a page tried to give instructions to OnePII: ignored',
+  offsite_link_ignored: 'a link to a site that is not on the supported list: not followed',
+  unexpected_fields: 'the form asked for more than expected: stopped',
+  offsite_redirect_not_followed: 'a redirect to a site that is not on the supported list: not followed',
   form_changed_after_approval: 'the form changed after your approval: stopped before sending',
   relisted: 'a removed listing came back',
   site_error: 'the site could not be read'
@@ -249,7 +260,7 @@ function activity(events: AgentEvent[]): HTMLElement {
   return el(
     'details',
     { class: 'card' },
-    el('summary', {}, el('strong', {}, `What the agent noticed (${events.length})`)),
+    el('summary', {}, el('strong', {}, `Things OnePII noticed (${events.length})`)),
     ...(events.length === 0
       ? [el('p', { class: 'muted' }, 'Nothing unusual yet.')]
       : events
@@ -259,16 +270,21 @@ function activity(events: AgentEvent[]): HTMLElement {
   );
 }
 
-/* ---------- the tab ---------- */
+/* ---------- the page ---------- */
 
 let stopListening: (() => void) | undefined;
 
-export function agentPanel(): HTMLElement {
+const stat = (n: number | string, text: string) => el('div', { class: 'stat' }, el('b', {}, String(n)), el('span', {}, text));
+
+export function removePanel(): HTMLElement {
   stopListening?.();
   const root = el('section');
-  const live = el('div');
+  const top = el('div');
+  const run = el('div');
+  const track = el('div');
   const note = el('p', { class: 'err', role: 'alert' });
 
+  const automatic = REGISTRY.length > 0;
   const accessOrigins = REGISTRY.map((s) => `${s.scheme ?? 'https'}://${s.host}/*`);
 
   const start = async (msg: AgentMessage) => {
@@ -277,13 +293,15 @@ export function agentPanel(): HTMLElement {
     const problems = profileProblems(p);
     if (problems.length) {
       note.textContent = `Fill in your details first: ${problems.join(', ')}.`;
-      document.getElementById('profile-card')?.setAttribute('open', '');
+      const card = document.getElementById('profile-card');
+      card?.setAttribute('open', '');
+      card?.scrollIntoView({ block: 'center' });
       return;
     }
     if (accessOrigins.length && !(await chrome.permissions.contains({ origins: accessOrigins }))) {
       const granted = await chrome.permissions.request({ origins: accessOrigins });
       if (!granted) {
-        note.textContent = 'The agent needs access to the broker sites to look for your listings.';
+        note.textContent = 'OnePII needs your permission to open these sites in order to look for your listings.';
         return;
       }
     }
@@ -292,49 +310,39 @@ export function agentPanel(): HTMLElement {
   };
 
   const render = async () => {
-    const [rows, events, evidence, run] = await Promise.all([loadRows(), loadLog(), loadEvidence(), loadRun()]);
-    const working = run.state !== 'idle';
+    const [rows, events, evidence, runInfo, optouts] = await Promise.all([loadRows(), loadLog(), loadEvidence(), loadRun(), loadOptOuts()]);
+    const working = runInfo.state !== 'idle';
     const asks = rows.filter(needsYou);
     const approvals = rows.filter((r) => r.status === 'awaiting_approval');
-
-    const found = rows.filter((r) => r.listing !== '-' && ['awaiting_approval', 'submitted', 'confirmed_removed', 'relisted', 'waiting_user:captcha', 'waiting_user:email_verification', 'needs_user:payment', 'needs_user:extra_data', 'needs_user:offsite_redirect', 'approval_declined', 'dismissed'].includes(r.status)).length;
-    const sent = rows.filter((r) => ['submitted', 'confirmed_removed', 'relisted'].includes(r.status)).length;
-    const gone = rows.filter((r) => r.status === 'confirmed_removed').length;
+    const sum = summarize(rows);
+    const manual = progress(optouts, BROKERS.map((b) => b.id));
 
     const runText = working
-      ? `Working on ${run.site ? siteName(run.site) : '\u2026'} (${run.state}).`
-      : run.error
-        ? `Stopped: ${run.error}`
+      ? `Working on ${runInfo.site ? siteName(runInfo.site) : '\u2026'}\u2026`
+      : runInfo.error
+        ? `Stopped: ${runInfo.error}`
         : rows.length
-          ? `${found} of your listings found, ${sent} submitted, ${gone} confirmed removed.`
-          : 'Ready.';
+          ? `${sum.found} of your listings found, ${sum.sent} requests sent, ${sum.gone} confirmed removed.`
+          : 'Ready when you are.';
 
-    live.replaceChildren(
+    top.replaceChildren(
       el(
         'div',
-        { class: 'card' },
-        el('h2', {}, 'Find and remove my listings'),
-        REGISTRY.length === 0
-          ? el('p', { class: 'muted' }, 'No broker sites are switched on in this build yet. The agent is finished and tested against a sandbox of mock brokers; a real site is added to the registry only after a supervised run on your own data (see the README). Until then use the Manual list tab.')
-          : el(
-              'p',
-              { class: 'muted' },
-              `Looks for you on ${REGISTRY.length} sites, one at a time, in a separate tab. Searching sends your name to each site, exactly as typing it into their search box would. It never submits anything until you approve exactly what is sent, never solves a CAPTCHA, never pays and never leaves the list of sites.`
-            ),
+        { class: 'card hero' },
+        el('h2', {}, 'Remove me from people-search sites'),
+        el('p', { class: 'muted' }, 'These sites sell your name, address and relatives. Asking each one to remove you takes a few minutes per site, and listings tend to come back, so OnePII keeps your place and tells you when to look again.'),
         el(
           'div',
-          { class: 'agent-run' },
-          button('Look for my listings', () => void start({ type: 'agent/scan' }), 'btn', { 'data-action': 'scan', ...(working || REGISTRY.length === 0 ? { disabled: '' } : {}) }),
-          button('Re-scan what I submitted', () => void start({ type: 'agent/rescan' }), 'btn secondary', { 'data-action': 'rescan', ...(working || REGISTRY.length === 0 ? { disabled: '' } : {}) }),
-          working ? button('Stop', () => void sendAgent({ type: 'agent/stop' }), 'btn secondary', { 'data-action': 'stop' }) : '',
-          el('span', { class: 'muted', id: 'run-status', role: 'status' }, runText)
-        ),
-        note
+          { class: 'statline' },
+          ...(automatic ? [stat(sum.found, 'listings found'), stat(sum.sent, 'requests sent'), stat(sum.gone, 'confirmed removed')] : []),
+          stat(`${manual.done} of ${manual.total}`, 'sites started'),
+          stat(asks.length, 'waiting for you')
+        )
       ),
       asks.length
         ? el(
             'div',
-            { class: 'card', id: 'needs-you' },
+            { class: 'card alert', id: 'needs-you' },
             el('h2', {}, `Waiting for you (${asks.length})`),
             approvals.length > 1
               ? el(
@@ -352,33 +360,71 @@ export function agentPanel(): HTMLElement {
               : '',
             ...asks.map((r) => askCard(r, note))
           )
-        : '',
-      el('div', { class: 'card' }, el('h2', {}, 'Tracker'), trackerTable(rows, evidence)),
-      activity(events),
-      el(
-        'div',
-        { class: 'row' },
-        button(
-          'Clear the tracker',
-          async () => {
-            if (!confirm('Forget what the agent found and submitted? Your details stay.')) return;
-            const r = await sendAgent({ type: 'agent/reset' });
-            if (!r.ok) note.textContent = r.error;
-          },
-          'btn danger',
-          { 'data-action': 'reset' }
-        )
-      )
+        : ''
+    );
+
+    run.replaceChildren(
+      automatic
+        ? el(
+            'div',
+            { class: 'card' },
+            el('div', { class: 'step' }, el('span', { class: 'n' }, '2'), el('h2', {}, 'Find my listings')),
+            el(
+              'p',
+              { class: 'muted' },
+              `OnePII looks for you on ${REGISTRY.length} sites, one at a time, in a separate tab. Searching sends your name to each site, just as typing it into their search box would. Nothing is sent to remove you until you approve exactly what goes out. OnePII never solves a CAPTCHA, never pays, and never leaves these sites.`
+            ),
+            el(
+              'div',
+              { class: 'agent-run' },
+              button('Find my listings', () => void start({ type: 'agent/scan' }), 'btn', { 'data-action': 'scan', ...(working ? { disabled: '' } : {}) }),
+              button('Check what I sent', () => void start({ type: 'agent/rescan' }), 'btn secondary', { 'data-action': 'rescan', ...(working ? { disabled: '' } : {}) }),
+              working ? button('Stop', () => void sendAgent({ type: 'agent/stop' }), 'btn secondary', { 'data-action': 'stop' }) : '',
+              el('span', { class: 'muted', id: 'run-status', role: 'status' }, runText)
+            ),
+            note
+          )
+        : el(
+            'div',
+            { class: 'card' },
+            el('h2', {}, 'Automatic search: not switched on yet'),
+            el(
+              'p',
+              { class: 'muted' },
+              'OnePII can already find your listings and fill in removal forms by itself, with your approval on every request, but only on practice sites. A real site is added after a supervised test on real data, so for now you do the clicking with the list below. OnePII keeps your place and reminds you.'
+            )
+          )
+    );
+
+    track.replaceChildren(
+      rows.length ? el('div', { class: 'card' }, el('h2', {}, 'Everything OnePII found and sent'), trackerTable(rows, evidence)) : '',
+      rows.length || events.length ? activity(events) : '',
+      rows.length
+        ? el(
+            'div',
+            { class: 'row' },
+            button(
+              'Clear this list',
+              async () => {
+                if (!confirm('Forget what OnePII found and sent? Your details stay.')) return;
+                const r = await sendAgent({ type: 'agent/reset' });
+                if (!r.ok) note.textContent = r.error;
+              },
+              'btn danger',
+              { 'data-action': 'reset' }
+            )
+          )
+        : ''
     );
   };
 
   const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
-    if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('agent:'))) void render();
+    if (area === 'local' && Object.keys(changes).some((k) => k.startsWith('agent:') || k === 'optouts')) void render();
   };
   chrome.storage.onChanged.addListener(onChange);
   stopListening = () => chrome.storage.onChanged.removeListener(onChange);
 
-  root.append(profileCard(() => void render()), live);
+  root.append(top, profileCard(() => void render(), automatic), run, manualCard(), track);
   void render();
   return root;
 }

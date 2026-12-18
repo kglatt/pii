@@ -121,3 +121,18 @@ describe('tracker and re-scan', () => {
     expect(upsert(b, 'broker-b', '-', {})).toHaveLength(2);
   });
 });
+
+describe('headline numbers', () => {
+  it('counts what was found, sent, gone and waiting', async () => {
+    const { summarize } = await import('../src/agent/tracker');
+    const rows = [
+      row({ listing: 'A1', status: 'confirmed_removed' }),
+      row({ listing: 'A2', status: 'submitted' }),
+      row({ listing: 'A3', status: 'awaiting_approval' }),
+      row({ listing: 'A4', status: 'skipped_low_confidence' }),
+      row({ listing: '-', status: 'clear' }),
+      row({ listing: 'A5', status: 'needs_user:is_this_me' })
+    ];
+    expect(summarize(rows)).toEqual({ found: 3, sent: 2, gone: 1, waiting: 2 });
+  });
+});

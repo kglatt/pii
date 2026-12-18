@@ -3,16 +3,17 @@ import { loadRows } from '../agent/store';
 import { attentionCount } from '../agent/tracker';
 import { dueIds } from '../core/optouts';
 import { loadOptOuts } from '../core/storage';
+import { openApp } from '../app/open';
 import { handleAgentMessage } from './agent';
 
 /**
- * The service worker opens the tool page, runs the right-click action, shows a badge
+ * The service worker shows the welcome screen on first install, runs the right-click action, shows a badge
  * when something is waiting for you, and runs the removal agent (see agent.ts).
  * It makes no network requests of its own; the agent only drives one fenced tab.
  */
 
-const MENU_ID = 'pii-scrub-redact-selection';
-const ALARM = 'pii-scrub-recheck';
+const MENU_ID = 'onepii-redact-selection';
+const ALARM = 'onepii-recheck';
 
 // Lets the content scripts read and write the session-only placeholder map.
 void chrome.storage.session
@@ -37,7 +38,11 @@ function setUp(): void {
   void updateBadge();
 }
 
-chrome.runtime.onInstalled.addListener(setUp);
+chrome.runtime.onInstalled.addListener((details) => {
+  setUp();
+  // A first-time install lands on the welcome screen. Updates and the practice build stay quiet.
+  if (details.reason === 'install' && !__PII_E2E__) void openApp('home');
+});
 chrome.runtime.onStartup.addListener(() => void updateBadge());
 
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -54,17 +59,6 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     target: { tabId: tab.id, frameIds: [info.frameId ?? 0] },
     files: ['oneshot.js']
   });
-});
-
-chrome.action.onClicked.addListener(async () => {
-  const url = chrome.runtime.getURL('app.html');
-  const [existing] = await chrome.tabs.query({ url });
-  if (existing?.id !== undefined) {
-    await chrome.tabs.update(existing.id, { active: true });
-    if (existing.windowId !== undefined) await chrome.windows.update(existing.windowId, { focused: true });
-  } else {
-    await chrome.tabs.create({ url });
-  }
 });
 
 // Only the extension's own pages may command the agent, never a web page or a content script.

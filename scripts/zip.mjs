@@ -1,4 +1,4 @@
-// Packs dist/ into pii-scrub.zip (for sharing or uploading to the Chrome Web Store).
+// Packs dist/ into onepii.zip (for sharing or uploading to the Chrome Web Store).
 import { zipSync } from 'fflate';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,5 +15,5 @@ function walk(dir) {
 }
 
 walk(root);
-writeFileSync('pii-scrub.zip', zipSync(files, { level: 9 }));
-console.log(`Wrote pii-scrub.zip (${Object.keys(files).length} files)`);
+writeFileSync('onepii.zip', zipSync(files, { level: 9 }));
+console.log(`Wrote onepii.zip (${Object.keys(files).length} files)`);

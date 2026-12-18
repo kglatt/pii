@@ -25,5 +25,5 @@ jobs:
       - run: node scripts/verify-dist.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: pii-scrub-extension
+          name: onepii-extension
           path: dist

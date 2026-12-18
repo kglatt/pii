@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "PII Scrub",
-  "version": "0.1.0",
+  "name": "OnePII",
+  "version": "0.2.0",
   "description": "Removes your listings from data-broker sites, with your approval on every request, and hides personal data before it reaches AI chats. Nothing leaves your browser.",
   "minimum_chrome_version": "120",
   "icons": {
@@ -10,11 +10,12 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Open PII Scrub",
+    "default_title": "OnePII",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png"
-    }
+    },
+    "default_popup": "popup.html"
   },
   "background": {
     "service_worker": "background.js"

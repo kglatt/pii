@@ -31,7 +31,7 @@ function submit(arg: SubmitArg): SubmitResult {
 
   const actionHost = hostOf(form.action || location.href);
   if (!actionHost || !arg.allowedHosts.includes(actionHost)) {
-    return { ok: false, error: `the form posts to ${actionHost ?? 'an unknown address'}, which is not in the registry` };
+    return { ok: false, error: `the form posts to ${actionHost ?? 'an unknown address'}, which is not one of the supported sites` };
   }
 
   // 1. The approved fields: fill them, or for hidden ones check they already hold the approved value.
@@ -67,7 +67,7 @@ function submit(arg: SubmitArg): SubmitResult {
   return { ok: true };
 }
 
-(globalThis as unknown as { __piiScrubAgent: unknown }).__piiScrubAgent = {
+(globalThis as unknown as { __onepiiAgent: unknown }).__onepiiAgent = {
   read: () => readPage(document),
   submit
 };

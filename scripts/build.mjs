@@ -15,7 +15,7 @@ cpSync('public', out, { recursive: true });
 
 if (e2e) {
   const manifest = JSON.parse(readFileSync(`${out}/manifest.json`, 'utf8'));
-  manifest.name = 'PII Scrub (practice build)';
+  manifest.name = 'OnePII (practice build)';
   manifest.host_permissions = ['http://*.test/*'];
   writeFileSync(`${out}/manifest.json`, JSON.stringify(manifest, null, 2));
 }
@@ -37,7 +37,8 @@ const targets = [
   { entryPoints: { content: 'src/content/index.ts' }, format: 'iife' },
   { entryPoints: { oneshot: 'src/content/oneshot.ts' }, format: 'iife' },
   { entryPoints: { agentpage: 'src/content/agentpage.ts' }, format: 'iife' },
-  { entryPoints: { app: 'src/app/app.ts' }, format: 'iife' }
+  { entryPoints: { app: 'src/app/app.ts' }, format: 'iife' },
+  { entryPoints: { popup: 'src/popup/popup.ts' }, format: 'iife' }
 ];
 
 if (watch) {

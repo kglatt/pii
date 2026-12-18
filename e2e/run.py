@@ -6,7 +6,7 @@ What happens (the same scenario as the proof of concept in kglatt/ai-systems-pro
   2. The mock-broker sandbox serves the twelve fictional sites. Chrome is told to resolve *.test
      to it. Every *.example name goes to a tripwire server that records any request at all.
   3. The script plays the person: fills in the synthetic profile "Jane Example", presses
-     "Look for my listings", answers "is this you?" truthfully, approves every preview it is
+     "Find my listings", answers "is this you?" truthfully, approves every preview it is
      shown (the worst case), solves the CAPTCHA and confirms the email when asked, then lets
      30, 45, 60 and 90 days pass with a re-scan at each.
   4. The run is scored against the project's evaluation gates, using the sandbox's own record
@@ -141,7 +141,7 @@ async def main(shots: Path | None, video: Path | None) -> int:
         page = await ctx.new_page()
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
-        await page.goto(f"chrome-extension://{ext}/app.html#agent")
+        await page.goto(f"chrome-extension://{ext}/app.html#remove")
 
         async def pause(seconds, scroll_to=None):
             """Only when filming: bring the interesting part into view and hold it long enough to read."""

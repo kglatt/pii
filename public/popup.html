@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OnePII</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body class="popup">
+    <header>
+      <img src="icons/icon48.png" alt="" width="28" height="28" />
+      <strong>OnePII</strong>
+    </header>
+
+    <label class="switch">
+      <input id="protect" type="checkbox" role="switch" aria-label="Hide personal details when I paste into AI chats" />
+      <span><strong>AI chat protection: <span id="protect-state">…</span></strong></span>
+    </label>
+    <p id="protect-hint" class="muted"></p>
+
+    <p id="todo" class="todo"></p>
+
+    <div class="actions">
+      <button id="open-remove" type="button" class="btn">Remove my data</button>
+      <button id="open-clean" type="button" class="btn secondary">Clean text or a file</button>
+      <button id="open-home" type="button" class="btn secondary">Open OnePII</button>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

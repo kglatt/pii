@@ -41,7 +41,7 @@ import { showToast } from './toast';
         onClick: () => {
           void navigator.clipboard.writeText(out.text).then(
             () => showToast({ message: 'Copied the cleaned text' }),
-            () => showToast({ message: 'Could not copy', detail: 'Use the PII Scrub page instead.' })
+            () => showToast({ message: 'Could not copy', detail: 'Use the OnePII page instead.' })
           );
         }
       }

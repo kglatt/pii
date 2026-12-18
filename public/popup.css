@@ -1,0 +1,10 @@
+html { overflow-x: hidden; }
+body.popup { width: 320px; padding: 14px; margin: 0; }
+.popup header { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 16px; }
+.popup .switch { margin: 4px 0; }
+.popup .muted { margin: 2px 0 12px; }
+.popup .todo { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); font-weight: 600; }
+.popup .todo.due { border-color: var(--warn); color: var(--warn); }
+.popup .todo.ok { color: var(--ok); }
+.popup .actions { display: grid; gap: 8px; }
+.popup .actions button { width: 100%; }

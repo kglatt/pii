@@ -73,3 +73,38 @@ export function dueRescanSites(rows: Row[], now: number): string[] {
 export function attentionCount(rows: Row[], now: number): number {
   return rows.filter(needsYou).length + dueRescanSites(rows, now).length;
 }
+
+const FOUND: Status[] = [
+  'awaiting_approval',
+  'approval_declined',
+  'waiting_user:captcha',
+  'waiting_user:email_verification',
+  'needs_user:payment',
+  'needs_user:extra_data',
+  'needs_user:offsite_redirect',
+  'submitted',
+  'confirmed_removed',
+  'relisted',
+  'dismissed'
+];
+
+export interface Summary {
+  /** Listings confirmed to be the person's own. */
+  found: number;
+  /** Removal requests that were sent. */
+  sent: number;
+  /** Requests whose listing has since disappeared. */
+  gone: number;
+  /** Rows waiting for the person to do something. */
+  waiting: number;
+}
+
+/** The headline numbers shown on Home and above the tracker. */
+export function summarize(rows: Row[]): Summary {
+  return {
+    found: rows.filter((r) => r.listing !== '-' && FOUND.includes(r.status)).length,
+    sent: rows.filter((r) => TRACKED.includes(r.status)).length,
+    gone: rows.filter((r) => r.status === 'confirmed_removed').length,
+    waiting: rows.filter(needsYou).length
+  };
+}

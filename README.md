@@ -1,11 +1,13 @@
-# PII Scrub
+# OnePII
 
-A Chrome extension for taking your personal data back. Everything runs on your device.
+**One place to take your personal data back.** A Chrome extension: everything runs on your device, with no account and no server of ours.
+
+The toolbar icon opens a small panel (is AI chat protection on, is anything waiting for you). **OnePII** itself opens as a page with four tabs: **Home**, **Remove my data**, **Clean** and **Settings**. The first time you open it, a welcome lets you start with whichever part you care about.
 
 1. **Remove my data.** An agent that looks for *your* listings on people-search and data-broker sites, checks that each one is really you, shows you exactly what an opt-out request would send, and submits it only when you approve. You do the CAPTCHAs and the email confirmations. It then tracks each request and re-scans, because listings tend to come back. This is the design of the *Personal Data Removal Agent* project (`kglatt/ai-systems-projects`, project 03), built into the extension. **Read [What is proven and what is not](#what-is-proven-and-what-is-not) before relying on it.**
 2. **Paste guard.** When you paste into ChatGPT, Claude, Gemini, Perplexity, Copilot, DeepSeek or Grok, emails, phone numbers, card and ID numbers, addresses, birth dates, API keys and words you list are swapped for placeholders like `[EMAIL_1]` before the page sees them. Paste the AI's answer back into the extension and your real details are restored.
 3. **File scrubber.** Drop a text, CSV, JSON, Markdown, Word, Excel or PowerPoint file and get a cleaned copy (`report.redacted.docx`). Author names, company names and tracked-change names inside Office files are cleared too.
-4. **Manual list.** A checklist of data-broker opt-out pages with a status and a re-check reminder, for the sites the agent does not cover yet.
+4. **Sites you handle yourself.** On the same page: a checklist of data-broker opt-out pages with a suggested next site, a status per site, a re-check reminder, and a ready-to-send removal email. This is what covers real sites today.
 
 There are no analytics, no accounts and no server of ours. See [PRIVACY.md](PRIVACY.md) for exactly what leaves your browser (only what you approve, and only to the broker sites in the registry).
 
@@ -35,7 +37,7 @@ You need an **opt-out email** for this: a throwaway alias, not your main inbox. 
 
 **Not proven, and not switched on:**
 
-- **No real broker is in the registry yet** (`LIVE_SITES` in `src/agent/registry.ts` is empty). The agent reads pages with selectors written for the mock sites. A real site needs its own search and opt-out selectors, and the project's own plan says to add one only after a supervised run on your own data, with you watching. Until then, the shipped extension's Remove my data tab says so, and the Manual list covers real sites.
+- **No real broker is in the registry yet** (`LIVE_SITES` in `src/agent/registry.ts` is empty). The agent reads pages with selectors written for the mock sites. A real site needs its own search and opt-out selectors, and the project's own plan says to add one only after a supervised run on your own data, with you watching. Until then, the shipped extension's Remove my data page says so plainly, and its list of sites you handle yourself covers real ones.
 - Real sites have bot defences, changing pages, ID requests and confirmation emails the mock sites only imitate. Expect the first real adapters to need fixes.
 - The agent does not read your opt-out inbox. You click the confirmation link yourself. (Reading it only for registry-domain links is the project's "version 2".)
 - Searching sends your first and last name to each site, exactly as typing it into its search box would. That is unavoidable if it is to find you.
@@ -48,7 +50,7 @@ pnpm install
 pnpm build
 ```
 
-Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `dist` folder. Click the toolbar icon to open the tool page.
+Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the `dist` folder. Click the toolbar icon, then **Open OnePII**. A fresh install opens the welcome screen by itself.
 
 ## Using it
 
@@ -58,10 +60,11 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 | Paste the original anyway | Press **Ctrl/Cmd+Shift+V** (applies to that one paste). |
 | Clean what is already typed in a chat box | Press **Alt+Shift+R** in the box. |
 | Clean selected text on any page | Right-click, **Hide personal data in selection**. |
-| Remove yourself from broker sites | Tool page, **Remove my data**: fill in your details, **Look for my listings**, then answer the questions it shows. |
-| Put your real details back into an AI answer | Open the tool page, **Text**, **Put your details back**. |
-| Hide names and other words patterns can't find | Tool page, **Settings**, **My own words**. |
-| Be asked before each paste | Tool page, **Settings**, choose **Ask me each time**. |
+| Remove yourself from broker sites | **Remove my data**: work down the list, or (once switched on) fill in your details, **Find my listings**, then answer the questions it shows. |
+| Put your real details back into an AI answer | **Clean**, **Some text**, **Put your details back**. |
+| Turn AI chat protection on or off | The switch on **Home**, or in the toolbar panel. |
+| Hide names and other words patterns can't find | **Settings**, **My own words**. |
+| Be asked before each paste | **Settings**, **When I paste into an AI chat**, choose **Ask me each time**. |
 
 ## What it can and cannot find
 
@@ -76,7 +79,7 @@ Does **not** find, on its own:
 Be aware of these limits too:
 
 - The paste guard protects against accidents. It is not a defence against a hostile page, which can read what you type or what is on your clipboard.
-- Only pasted text (and a box you ask it to clean) is checked. Text you type by hand, and files you drag into a chat site, are not intercepted. Use the **Files** tab first.
+- Only pasted text (and a box you ask it to clean) is checked. Text you type by hand, and files you drag into a chat site, are not intercepted. Use **Clean**, **A file** first.
 - **PDFs and images are not supported.** Covering text in a PDF usually leaves the original text inside the file, so a quick fix would give false comfort.
 - In Excel files, numbers stored as numeric cells (a phone number with no text in it) are not scanned. Images and charts in Office files are left alone.
 - The manual list's links come from a community list and sites move their pages. If a link fails, check [the source list](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List).
@@ -89,11 +92,12 @@ Be aware of these limits too:
 | `src/agent` | The removal agent's rules, as plain tested functions: match scoring, approval gate, registry-only and data-minimization guards, form and result reading, tracker and re-scan, the registry. |
 | `src/core` | Detection (`detectors.ts`), placeholders and restoring (`redact.ts`), file scrubbing (`files.ts`), settings, storage, opt-out logic. No browser APIs except in `storage.ts`. |
 | `src/content` | The paste guard that runs on AI chat sites, the on-page notice, the right-click action, and `agentpage.ts`, injected only into the agent's own tab. |
-| `src/background` | Service worker: opens the tool page, the right-click menu, the badge, and `agent.ts`, which drives the agent's tab. |
-| `src/app` | The tool page (Remove my data, Text, Files, Manual list, Settings). |
+| `src/background` | Service worker: the welcome on first install, the right-click menu, the badge, and `agent.ts`, which drives the agent's tab. |
+| `src/app` | The OnePII page: `home.ts`, `remove.ts` (with `manual.ts`), `clean.ts`, `settings.ts`. |
+| `src/popup` | The toolbar panel. |
 | `e2e` | The practice run: the mock-broker sandbox (copied from `kglatt/ai-systems-projects`) and a script that drives the extension through it in real Chrome. |
 | `src/data/brokers.ts` | The opt-out list and where it came from. |
-| `public` | `manifest.json`, the tool page HTML and CSS, icons. |
+| `public` | `manifest.json`, the page, popup and their CSS, icons. |
 | `test` | Unit tests, including a guard that fails if source code reaches for a network API. |
 
 Design choices worth knowing:
@@ -111,7 +115,7 @@ pnpm typecheck     # TypeScript
 pnpm test          # unit tests
 pnpm build         # writes dist/
 pnpm dev           # rebuild on change (then reload the extension in chrome://extensions)
-pnpm zip           # packs dist/ into pii-scrub.zip
+pnpm zip           # packs dist/ into onepii.zip
 pnpm check         # typecheck, tests, build, and a check that the shipped build has no mock brokers in it
 pnpm build:practice   # a separate build (dist-e2e) that knows the twelve mock brokers
 python3 e2e/run.py    # drives that build through the mock brokers in real Chrome and scores the gates
@@ -123,16 +127,29 @@ Requires Node 22 and pnpm. The practice run also needs `pip install playwright` 
 
 1. Add a `Site` to `LIVE_SITES` in `src/agent/registry.ts`: host, search and opt-out paths, the fields its form needs, and how it announces an email confirmation.
 2. Give it its own page selectors in `src/agent/reader.ts` (today they are the mock sites' markup).
-3. Run it from the tool page on **your own data, watching the tab**. Check the listing it found is yours, read the preview, and check the site's own confirmation. Do not add a site you have not watched succeed.
-4. Browser extensions request `https` host access per site; the tool page asks you when you press **Look for my listings**.
+3. Run it from the Remove my data page on **your own data, watching the tab**. Check the listing it found is yours, read the preview, and check the site's own confirmation. Do not add a site you have not watched succeed.
+4. Browser extensions request `https` host access per site; OnePII asks you when you press **Find my listings**.
 
 To add an AI site, add its address to `content_scripts.matches` in `public/manifest.json`.
+
+## Extension or platform?
+
+**An extension now, with a small website later. Not a platform yet.** The reasons are about what each part has to do:
+
+- **The paste guard has to live in the browser.** It sits between your clipboard and the chat box, which no server can do without seeing the text first.
+- **The removal agent should run on your own browser and connection.** Broker sites treat a request from a real person's browser differently from one from a cloud server, and the project's design is that your profile never leaves your device. A hosted version would have to hold everyone's names and addresses, which is the very thing this tool exists to reduce.
+- **Distribution is cheap.** A Chrome Web Store listing gets it to people without anyone running servers.
+
+A server becomes worth building only for things an extension cannot do: accounts and billing, syncing across devices, scans that run while the browser is closed, a maintained and signed list of broker adapters (the real ongoing work, since sites change their forms; Chrome extensions may fetch data but not new code, so the list would be data the extension checks), and reading the opt-out inbox. The path is the extension, then a thin site for sign-up and updates, then those pieces one at a time.
+
+Limits to plan around: extensions do not run in mobile Chrome, and Web Store review looks hard at broad optional host permissions, which the agent needs.
 
 ## Not done yet
 
 - Real broker adapters (see above), and reading the opt-out inbox for confirmation links.
 - Chrome Web Store listing and review.
-- Adding your own sites from the UI (today it means editing the manifest).
+- Adding your own AI sites from the UI (today it means editing the manifest).
+- An assist mode for real brokers: open each opt-out page and fill in only the fields you approve, while you do the rest.
 - Local-language name and address patterns.
 - PDF support through a proper redaction approach (rasterise, then rebuild).
 - Edge and Firefox builds. Tested in Chrome only.

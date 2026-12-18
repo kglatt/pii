@@ -43,7 +43,7 @@ export function interpretSubmit(obs: SubmitObservation, site: Site, allowedHosts
     if (!host || !allowedHosts.includes(host)) {
       return {
         status: 'needs_user:offsite_redirect',
-        note: `redirected to ${host ?? 'an unknown address'}, not in the registry; not followed`,
+        note: `redirected to ${host ?? 'an unknown address'}, which is not one of the supported sites; not followed`,
         event: { site: site.id, kind: 'offsite_redirect_not_followed', detail: host ?? obs.redirectedTo }
       };
     }
